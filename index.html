@@ -712,7 +712,7 @@ function drawReport(id,f,s,state){
     ${p?`<p class="hint">Last test on this paper: ${p.percent}% at ${esc(lvl(p.difficulty))} level. This test: ${f.percent}% at ${esc(lvl(f.difficulty))} level.</p>`:''}</div>
   <div class="step"><h3>What your answers tell us</h3>${coach}</div>
   <div class="two"><div class="step" style="align-content:start"><h3>Your strongest areas</h3>${ul(good,areaLine,'No area is at 60% yet. That is the first target.')}${s&&s.strengths.length?ul(s.strengths,esc):''}</div>
-  <div class="step" style="align-content:start"><h3>Your weakest areas</h3>${ul(weak,areaLine,'No area is below 50%. Well done.')}</div></div>
+  <div class="step" style="align-content:start"><h3>Your weakest areas</h3>${ul(weak,areaLine,unsure.length?'None of the areas we can judge so far is below 50%.':'No area is below 50%. Well done.')}</div></div>
   ${unsure.length?`<p class="hint">Too few questions so far to judge: ${unsure.map(a=>esc(a.name)).join('; ')}. Take another test on this paper to find out.</p>`:''}
   ${why.length?`<div class="step"><h3>Why you lost marks</h3><ul class="why">${why.map(([k,n])=>`<li><b>${n}</b><span>${WHY[k][0]}<small>${WHY[k][1]}</small></span></li>`).join('')}</ul>${f.incomplete_but_right?`<p>In ${f.incomplete_but_right} of these, what you chose was right but you did not choose enough answers. Completing them correctly would have taken you from ${f.percent}% to ${f.percent_if_completed}%.</p>`:''}</div>`:''}
   ${s&&s.gaps.length?`<div class="step"><h3>Ideas to put right</h3>${ul(s.gaps,g=>`<b>${esc(g.title)}</b><br>${esc(g.detail)} <small class="hint">${esc(areaName(g.area))}</small>`)}</div>`:''}
