@@ -698,9 +698,9 @@ async function writeSummary(id,f){
 }
 function drawReport(id,f,s,state){
   const at=Math.max(0,STAGES.findIndex(x=>x[0]===f.learning_level)),areaName=k=>(f.areas.find(a=>a.area===k)||{}).name||k;
-  const sorted=[...f.areas].sort((a,b)=>b.percent-a.percent),good=sorted.filter(a=>a.percent>=60),weak=sorted.filter(a=>a.percent<50).reverse();
+  const sorted=f.areas.filter(a=>a.judged_percent!=null).sort((a,b)=>b.judged_percent-a.judged_percent),good=sorted.filter(a=>a.judged_percent>=60),weak=sorted.filter(a=>a.judged_percent<50).reverse(),unsure=f.areas.filter(a=>a.judged_percent==null);
   const ul=(l,g,empty)=>l.length?`<ul>${l.map(x=>`<li>${g(x)}</li>`).join('')}</ul>`:`<p class="hint">${empty}</p>`;
-  const areaLine=a=>`${esc(a.name)} <b>${a.correct} of ${a.count}</b>${a.previous_percent==null?'':a.percent>a.previous_percent?' <small class="ok">(up from last test)</small>':a.percent<a.previous_percent?' <small class="hint">(down from last test)</small>':''}`;
+  const areaLine=a=>`${esc(a.name)} <b>${a.judged_correct} of ${a.judged_count}</b>${a.judged_count!==a.count?' <small class="hint">(over your last tests)</small>':''}${a.previous_percent==null?'':a.percent>a.previous_percent?' <small class="ok">(up from last test)</small>':a.percent<a.previous_percent?' <small class="hint">(down from last test)</small>':''}`;
   const why=Object.entries(f.reasons).filter(([k])=>WHY[k]).sort((a,b)=>b[1]-a[1]);
   const mins=Math.max(1,Math.round(f.minutes_used)),p=f.previous,lvl=k=>LEVELS.find(l=>l.id===k)?.name||k;
   const warn=f.reliable?'':`<p class="warnbox"><b>This score may not show your real level.</b> ${f.unanswered*5>=f.total?`You left ${f.unanswered} of ${f.total} questions blank.`:`You used about ${mins} of ${f.minutes_allowed} minutes.`} Take your time on the next test for a truer picture.</p>`;
@@ -713,6 +713,7 @@ function drawReport(id,f,s,state){
   <div class="step"><h3>What your answers tell us</h3>${coach}</div>
   <div class="two"><div class="step" style="align-content:start"><h3>Your strongest areas</h3>${ul(good,areaLine,'No area is at 60% yet. That is the first target.')}${s&&s.strengths.length?ul(s.strengths,esc):''}</div>
   <div class="step" style="align-content:start"><h3>Your weakest areas</h3>${ul(weak,areaLine,'No area is below 50%. Well done.')}</div></div>
+  ${unsure.length?`<p class="hint">Too few questions so far to judge: ${unsure.map(a=>esc(a.name)).join('; ')}. Take another test on this paper to find out.</p>`:''}
   ${why.length?`<div class="step"><h3>Why you lost marks</h3><ul class="why">${why.map(([k,n])=>`<li><b>${n}</b><span>${WHY[k][0]}<small>${WHY[k][1]}</small></span></li>`).join('')}</ul>${f.incomplete_but_right?`<p>In ${f.incomplete_but_right} of these, what you chose was right but you did not choose enough answers. Completing them correctly would have taken you from ${f.percent}% to ${f.percent_if_completed}%.</p>`:''}</div>`:''}
   ${s&&s.gaps.length?`<div class="step"><h3>Ideas to put right</h3>${ul(s.gaps,g=>`<b>${esc(g.title)}</b><br>${esc(g.detail)} <small class="hint">${esc(areaName(g.area))}</small>`)}</div>`:''}
   ${f.study_topics.length?`<div class="step"><h3>What to study next</h3>${s?`<ol>${s.next_steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="hint">Topics to revise first:</p>`:''}${ul(f.study_topics,t=>esc(t.topic))}</div>`:''}`;
