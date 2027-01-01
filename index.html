@@ -170,6 +170,21 @@ aside.side{display:grid;gap:16px;align-content:start;position:sticky;top:16px}
 .rows li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .rows li>span{overflow-wrap:anywhere;flex:1 1 220px}.rows small{display:block;color:var(--soft);font-size:14px}
 .inline{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.inline label{flex:1 1 200px}
+/* learning report */
+#report{display:grid;gap:16px;margin-top:22px}
+#report h2{font-size:22px}#report h3{font-size:18px}
+#report p,#report ul,#report ol{margin:0}
+#report ul,#report ol{padding-left:20px;display:grid;gap:8px}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;list-style:none;padding:0!important}
+.scale li{border-top:8px solid var(--line);padding-top:6px;font-size:14px;color:var(--soft)}
+.scale li.on{border-color:var(--sky)}.scale li.cur{color:var(--ink);font-weight:700}
+.warnbox{border-left:5px solid #e0a100;background:light-dark(#fff4d6,#3a2f0a);padding:12px 14px;border-radius:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.why{list-style:none;padding:0!important}
+.why li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.why li>b{font-family:"Red Hat Display";font-size:24px;line-height:1.1;text-align:right}
+.why small{display:block;color:var(--soft);font-size:14px}
+@media(max-width:520px){.scale li{font-size:11.5px}}
 #histList li{cursor:pointer}
 #histList li:hover b{text-decoration:underline}
 </style>
@@ -327,6 +342,7 @@ aside.side{display:grid;gap:16px;align-content:start;position:sticky;top:16px}
       <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="#1e3a6b" stroke-width="14"/><circle id="ringArc" cx="60" cy="60" r="50" fill="none" stroke="#5bb8f5" stroke-width="14" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="0 400"/><text id="ringTxt" x="60" y="68" text-anchor="middle" fill="#fff" font-family="Red Hat Display" font-size="26" font-weight="700"></text></svg>
       <div><h1 id="resHead"></h1><p id="resSub"></p></div>
     </div>
+    <section id="report" aria-live="polite" hidden></section>
     <h2 style="font-size:22px;margin-top:28px">By syllabus area</h2>
     <div class="areas" id="areaBars"></div>
     <div class="go" style="margin-bottom:18px"><h2 style="font-size:22px">Review your answers</h2><button class="btn" id="againBtn" type="button">Take another test</button></div>
@@ -536,7 +552,8 @@ $('admin').addEventListener('click',async e=>{const b=e.target.closest('[data-ac
 
 function begin(t){
   const saved=store.get('prep_progress_'+t.attempt_id,{});
-  T={id:t.attempt_id,paper:t.paper,level:t.level,qs:t.questions,ans:saved.ans||{},flags:saved.flags||[],i:saved.i||0,
+  lapQ=null;
+  T={id:t.attempt_id,paper:t.paper,level:t.level,qs:t.questions,ans:saved.ans||{},flags:saved.flags||[],i:saved.i||0,times:saved.times||{},
      start:Date.parse(t.started_at),end:Date.parse(t.ends_at)};
   show('app','test');startClock();renderQ();window.scrollTo(0,0);
 }
@@ -549,11 +566,16 @@ $('startBtn').onclick=async()=>{
 };
 
 /* ---------------- test ---------------- */
-function saveTest(){if(T)store.set('prep_progress_'+T.id,{ans:T.ans,flags:T.flags,i:T.i})}
+function saveTest(){if(T)store.set('prep_progress_'+T.id,{ans:T.ans,flags:T.flags,i:T.i,times:T.times})}
+// seconds spent on each question, counted only while the page is open in front of the student
+let lapQ=null,lapAt=0;
+function lap(next){const n=Date.now();if(T&&lapQ)T.times[lapQ]=Math.round(((T.times[lapQ]||0)+(n-lapAt)/1000)*10)/10;lapQ=next;lapAt=n}
+document.addEventListener('visibilitychange',()=>{if(!T)return;lap(document.hidden?null:T.qs[T.i].id);saveTest()});
 const Q=i=>T.qs[i];
 const answered=i=>{const v=T.ans[T.qs[i].id];return Array.isArray(v)?v.length>0:v!==undefined&&v!==''};
 
 function renderQ(){
+  lap(Q(T.i).id);
   const q=Q(T.i),n=T.qs.length,keys='ABCD';
   $('qNum').textContent=`Question ${T.i+1} of ${n}`;
   $('qPaper').textContent=PAPERS.find(p=>p[0]===T.paper)[1];
@@ -614,10 +636,11 @@ function startClock(){
 
 /* ---------------- results (marked on the server) ---------------- */
 async function finish(){
-  if(finishing||!T)return;finishing=true;clearInterval(tick);
+  if(finishing||!T)return;finishing=true;clearInterval(tick);lap(null);
   $('finishBtn').disabled=true;$('finishBtn').textContent='Marking…';
   try{
     const r=await rpc('submit_test',{p_attempt:T.id,p_answers:T.ans});
+    try{await rpc('save_times',{p_attempt:T.id,p_times:T.times})}catch(e){}
     store.del('prep_progress_'+T.id);T=null;showResults(r);renderHistory();
   }catch(e){
     $('mTitle').textContent='Your answers are safe';
@@ -638,7 +661,63 @@ function showResults(r){
   const fmt=(q,v)=>q.t==='n'?(v==null||v===''?'No answer':esc(v)):(Array.isArray(v)&&v.length?v.map(k=>esc(k)).join(', '):'No answer');
   const right=q=>q.t==='n'?esc(q.correct):q.correct.map(k=>`${esc(k)}. ${esc(q.o[keys.indexOf(k)])}`).join('; ');
   $('review').innerHTML=(r.review||[]).map((q,i)=>`<div class="rv ${q.ok?'y':'n'}"><p class="meta"><span class="tag">${q.ok?'Correct':'Incorrect'}</span> · Question ${i+1} · ${esc(q.on)}</p><p>${esc(q.q)}</p><p><b>Your answer:</b> ${fmt(q,q.your)}${q.ok?'':` &nbsp; <b>Correct answer:</b> ${right(q)}`}</p><p class="meta">${esc(q.x)}</p></div>`).join('');
-  show('app','results');window.scrollTo(0,0);
+  show('app','results');window.scrollTo(0,0);loadReport(r.attempt_id);
+}
+
+/* ---------------- learning report ----------------
+   The facts come from the database at once. The written summary comes from the
+   learning-report function, which keeps the AI key on the server. */
+const STAGES=[['Beginning','Most of the basics are still new to you. Learn the core ideas before you practise at speed.'],
+  ['Developing','You know some of the basics, but you are still below the 50% pass mark.'],
+  ['Passing','You are above the 50% pass mark, with gaps that could cost you on the day.'],
+  ['Secure','You understand most of the syllabus. Now close the last gaps.'],
+  ['Strong','You have a strong grasp of this paper. Keep it fresh with harder tests.']];
+const WHY={unanswered:['Left blank','There is no penalty for a wrong answer, so always choose something.'],
+  incomplete:['Chose fewer answers than asked','Check the line above the options. It tells you how many to select.'],
+  rushed:['Answered in under 10 seconds','Read the question to the end before you look at the options.'],
+  partly:['Got some choices right, but not all','You are close on these. Check each option on its own.'],
+  knowledge:['Did not know the fact or term','Go back to your notes on the topics below.'],
+  application:['Could not yet apply the idea','Practise short scenarios on the topics below.']};
+let repFor=null;
+async function loadReport(id){
+  repFor=id;$('report').hidden=true;
+  let d;try{d=await rpc('test_report',{p_attempt:id})}catch(e){return}
+  if(repFor!==id||!d||!d.facts)return;
+  drawReport(id,d.facts,d.summary,d.summary?'ready':'working');
+  if(!d.summary)writeSummary(id,d.facts);
+}
+async function writeSummary(id,f){
+  for(let i=0;i<8&&repFor===id;i++){
+    let x=null;try{x=(await sb.functions.invoke('learning-report',{body:{attempt_id:id}})).data}catch(e){}
+    if(repFor!==id)return;
+    if(x&&x.state==='ready')return drawReport(id,f,x.summary,'ready');
+    if(!x||x.state!=='working')break;
+    await new Promise(r=>setTimeout(r,8000));
+  }
+  if(repFor===id)drawReport(id,f,null,'failed');
+}
+function drawReport(id,f,s,state){
+  const at=Math.max(0,STAGES.findIndex(x=>x[0]===f.learning_level)),areaName=k=>(f.areas.find(a=>a.area===k)||{}).name||k;
+  const sorted=[...f.areas].sort((a,b)=>b.percent-a.percent),good=sorted.filter(a=>a.percent>=60),weak=sorted.filter(a=>a.percent<50).reverse();
+  const ul=(l,g,empty)=>l.length?`<ul>${l.map(x=>`<li>${g(x)}</li>`).join('')}</ul>`:`<p class="hint">${empty}</p>`;
+  const areaLine=a=>`${esc(a.name)} <b>${a.correct} of ${a.count}</b>${a.previous_percent==null?'':a.percent>a.previous_percent?' <small class="ok">(up from last test)</small>':a.percent<a.previous_percent?' <small class="hint">(down from last test)</small>':''}`;
+  const why=Object.entries(f.reasons).filter(([k])=>WHY[k]).sort((a,b)=>b[1]-a[1]);
+  const mins=Math.max(1,Math.round(f.minutes_used)),p=f.previous,lvl=k=>LEVELS.find(l=>l.id===k)?.name||k;
+  const warn=f.reliable?'':`<p class="warnbox"><b>This score may not show your real level.</b> ${f.unanswered*5>=f.total?`You left ${f.unanswered} of ${f.total} questions blank.`:`You used about ${mins} of ${f.minutes_allowed} minutes.`} Take your time on the next test for a truer picture.</p>`;
+  const coach=state==='ready'?`<p>${esc(s.summary)}</p>${s.exam_technique?`<p>${esc(s.exam_technique)}</p>`:''}<p class="note">Written by AI from your answers. It can make mistakes, so check anything that surprises you.</p>`
+    :state==='working'?'<p class="hint">Reading your answers and writing your summary. This can take up to a minute.</p>'
+    :'<p class="hint">Your written summary is not ready yet. The rest of your report is complete.</p><button class="btn2" type="button" id="repRetry" style="justify-self:start">Try again</button>';
+  $('report').innerHTML=`<h2>Your learning report</h2>
+  <div class="step"><h3>Your level: ${esc(f.learning_level)}</h3><ol class="scale">${STAGES.map((x,i)=>`<li class="${i<=at?'on':''} ${i===at?'cur':''}"${i===at?' aria-current="true"':''}>${x[0]}</li>`).join('')}</ol><p>${STAGES[at][1]}</p>${warn}
+    ${p?`<p class="hint">Last test on this paper: ${p.percent}% at ${esc(lvl(p.difficulty))} level. This test: ${f.percent}% at ${esc(lvl(f.difficulty))} level.</p>`:''}</div>
+  <div class="step"><h3>What your answers tell us</h3>${coach}</div>
+  <div class="two"><div class="step" style="align-content:start"><h3>Your strongest areas</h3>${ul(good,areaLine,'No area is at 60% yet. That is the first target.')}${s&&s.strengths.length?ul(s.strengths,esc):''}</div>
+  <div class="step" style="align-content:start"><h3>Your weakest areas</h3>${ul(weak,areaLine,'No area is below 50%. Well done.')}</div></div>
+  ${why.length?`<div class="step"><h3>Why you lost marks</h3><ul class="why">${why.map(([k,n])=>`<li><b>${n}</b><span>${WHY[k][0]}<small>${WHY[k][1]}</small></span></li>`).join('')}</ul>${f.incomplete_but_right?`<p>In ${f.incomplete_but_right} of these, what you chose was right but you did not choose enough answers. Completing them correctly would have taken you from ${f.percent}% to ${f.percent_if_completed}%.</p>`:''}</div>`:''}
+  ${s&&s.gaps.length?`<div class="step"><h3>Ideas to put right</h3>${ul(s.gaps,g=>`<b>${esc(g.title)}</b><br>${esc(g.detail)} <small class="hint">${esc(areaName(g.area))}</small>`)}</div>`:''}
+  ${f.study_topics.length?`<div class="step"><h3>What to study next</h3>${s?`<ol>${s.next_steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="hint">Topics to revise first:</p>`:''}${ul(f.study_topics,t=>esc(t.topic))}</div>`:''}`;
+  $('report').hidden=false;
+  if($('repRetry'))$('repRetry').onclick=()=>{drawReport(id,f,null,'working');writeSummary(id,f)};
 }
 $('againBtn').onclick=async()=>{try{access=await rpc('my_access')}catch{}home();window.scrollTo(0,0)};
 
