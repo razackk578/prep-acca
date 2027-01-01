@@ -161,6 +161,15 @@ aside.side{display:grid;gap:16px;align-content:start;position:sticky;top:16px}
 .hero .papers{z-index:1}
 .hero .logo{font-family:"Red Hat Display";font-weight:700;font-size:22px;color:#5bb8f5;letter-spacing:.02em}
 .ok{color:var(--ok);font-size:15px;margin:0}
+#pay{display:grid;gap:22px;max-width:640px}
+.price{font-family:"Red Hat Display";font-weight:700;font-size:34px;margin:0}
+.copy{display:flex;gap:10px;flex-wrap:wrap}.copy input{flex:1 1 220px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{min-height:40px;padding:8px 14px}
+.linklike{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;justify-self:start}
+.rows{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.rows li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.rows li>span{overflow-wrap:anywhere;flex:1 1 220px}.rows small{display:block;color:var(--soft);font-size:14px}
+.inline{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.inline label{flex:1 1 200px}
 #histList li{cursor:pointer}
 #histList li:hover b{text-decoration:underline}
 </style>
@@ -220,12 +229,53 @@ aside.side{display:grid;gap:16px;align-content:start;position:sticky;top:16px}
 <div id="app" hidden>
   <header>
     <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#5bb8f5"/><path d="M8 14.5l4 4 8-9" stroke="#0a1f44" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>PreP ACCA</div>
-    <div class="who"><span id="whoName"></span><button class="ghost" id="outBtn" type="button">Sign out</button></div>
+    <div class="who"><span id="whoName"></span><button class="ghost" id="adminBtn" type="button" hidden>Manage access</button><button class="ghost" id="outBtn" type="button">Sign out</button></div>
   </header>
+
+  <!-- payment, for students without active access -->
+  <main class="wrap" id="pay" hidden>
+    <div><h1 id="payHello" style="font-size:clamp(28px,4vw,40px);margin-bottom:6px"></h1><p class="hint" id="payIntro"></p></div>
+    <div class="step" id="payHow">
+      <p class="price" id="payPrice"></p>
+      <div id="payUpi" style="display:grid;gap:10px"><label for="upiId">Pay with any UPI app to this UPI ID</label>
+        <div class="copy"><input id="upiId" readonly><button class="btn2" type="button" id="upiCopy">Copy</button></div>
+        <a class="btn2 linklike" id="upiOpen">Open my UPI app (on a phone)</a></div>
+      <a class="btn linklike" id="payLink" target="_blank" rel="noopener">Pay online</a>
+      <p class="hint" id="payNone">Payment details will be added here soon. Please check back shortly.</p>
+    </div>
+    <form class="step" id="payForm" novalidate>
+      <h2>Already paid?</h2>
+      <label>Payment reference (UPI transaction ID or UTR)<input id="payRef" autocomplete="off" maxlength="45"></label>
+      <p class="err" id="payErr" role="alert"></p>
+      <button class="btn" type="submit" style="justify-self:start">Send for checking</button>
+    </form>
+    <div class="step" id="payWait"><h2>We are checking your payment</h2><p class="hint" id="payWaitTxt"></p><button class="btn2" type="button" id="payCheck" style="justify-self:start">Check again</button></div>
+  </main>
+
+  <!-- owner: teachers, payments, students -->
+  <main class="wrap" id="admin" hidden>
+    <div class="go" style="margin-bottom:22px"><h1 style="font-size:clamp(28px,4vw,40px)">Manage access</h1><button class="btn2" type="button" id="adminBack">Back to tests</button></div>
+    <p class="err" id="admErr" role="alert"></p>
+    <div class="steps">
+      <div class="step"><h2>Payments to check</h2><p class="hint">Find the reference in your own UPI or bank app before you approve. Approving adds one month.</p><ul class="rows" id="admPays"></ul></div>
+      <div class="step"><h2>Teachers (free access)</h2>
+        <form class="inline" id="invForm"><label>Teacher's name<input id="invName" maxlength="100" autocomplete="off"></label><button class="btn" type="submit">Create free link</button></form>
+        <p class="hint">Each link works for one teacher, once. Send it only to that teacher.</p>
+        <ul class="rows" id="admInv"></ul><ul class="rows" id="admTeach"></ul></div>
+      <div class="step"><h2>Students</h2><ul class="rows" id="admStud"></ul></div>
+      <form class="step" id="setForm" novalidate><h2>Fee and payment details</h2>
+        <label>Monthly fee in rupees<input id="setPrice" inputmode="numeric"></label>
+        <label>Your UPI ID<input id="setUpi" placeholder="name@bank" autocomplete="off"></label>
+        <label>Online payment link (optional)<input id="setLink" placeholder="https://" autocomplete="off"></label>
+        <p class="ok" id="setMsg" role="status"></p>
+        <button class="btn" type="submit" style="justify-self:start">Save</button></form>
+    </div>
+  </main>
 
   <!-- setup -->
   <main class="wrap" id="setup">
-    <div class="welcome"><h1 id="hello">Welcome</h1><p class="hint">Set up your test in two steps.</p></div>
+    <div class="welcome"><h1 id="hello">Welcome</h1><p class="hint">Set up your test in two steps.</p><p class="hint" id="accessNote"></p></div>
+    <div class="step" id="shareBox" style="margin-bottom:22px" hidden><h2>Invite your students</h2><p class="hint">Share this link with your students. They create an account and pay the monthly fee to start.</p><div class="copy"><input id="shareUrl" readonly aria-label="Your student link"><button class="btn2" type="button" id="shareCopy">Copy link</button></div><p class="hint" id="shareCount"></p></div>
     <div class="steps">
       <div class="step">
         <h2><span class="num">1</span>Choose your paper</h2>
@@ -348,7 +398,7 @@ const TEST_MIN=60;
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const show=(...ids)=>['login','app','setup','test','results'].forEach(i=>$(i).hidden=!ids.includes(i));
+const show=(...ids)=>['login','app','setup','test','results','pay','admin'].forEach(i=>$(i).hidden=!ids.includes(i));
 
 let user=null, paper='BT', level='standard', T=null, tick=null, finishing=false;
 
@@ -384,7 +434,7 @@ $('authForm').addEventListener('submit',async e=>{
   }
   $('authBtn').disabled=false;
 });
-$('outBtn').onclick=async()=>{clearInterval(tick);T=null;await auth.signOut();user=null;setMode('in');show('login')};
+$('outBtn').onclick=async()=>{clearInterval(tick);T=null;await auth.signOut();user=null;access=null;$('adminBtn').hidden=true;setMode('in');show('login')};
 
 /* ---------------- setup ---------------- */
 $('paperSel').innerHTML=PAPERS.map(([c,n,live])=>`<option value="${c}" ${live?'':'disabled'}>${c}: ${n}${live?'':' (coming soon)'}</option>`).join('');
@@ -404,13 +454,85 @@ const openPast=async li=>{if(!li)return;try{showResults(await rpc('test_review',
 $('histList').onclick=e=>openPast(e.target.closest('li'));
 $('histList').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPast(e.target.closest('li'))}};
 
+/* ---------------- access: paid students, invited teachers, owner ----------------
+   The database enforces this. The page only shows the right screen. */
+let access=null;
+const day=d=>new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
+const copyFrom=(inp,btn)=>async()=>{try{await navigator.clipboard.writeText($(inp).value)}catch{$(inp).select();document.execCommand('copy')}const t=$(btn).textContent;if(t!=='Copied'){$(btn).textContent='Copied';setTimeout(()=>$(btn).textContent=t,1500)}};
+$('upiCopy').onclick=copyFrom('upiId','upiCopy');$('shareCopy').onclick=copyFrom('shareUrl','shareCopy');
+{ // remember a teacher or student link until the person has signed in
+  const q=new URLSearchParams(location.search);
+  for(const k of ['teacher','join'])if(q.get(k)){store.set('prep_link',{kind:k,code:q.get(k).trim().toUpperCase()});history.replaceState(null,'',location.pathname+location.hash)}
+}
+const linkKind=()=>(store.get('prep_link',null)||{}).kind;
+function linkNote(){const k=linkKind();if(k){setMode('up');say(k==='teacher'?'Create your account to start your free teacher access. Already have one? Sign in.':'Create your account to get started. Already have one? Sign in.',true)}}
+
 async function enter(){
   $('whoName').textContent=user.name;$('hello').textContent=`Welcome, ${user.name.split(' ')[0]}`;
+  const link=store.get('prep_link',null);let linkErr='';
+  if(link){
+    try{await rpc(link.kind==='teacher'?'use_teacher_invite':'join_teacher',{p_code:link.code});store.del('prep_link')}
+    catch(e){linkErr=e.message;if(!/internet/.test(linkErr))store.del('prep_link')}
+  }
+  try{access=await rpc('my_access')}catch(e){show('login');return say(e.message)}
+  $('adminBtn').hidden=access.role!=='admin';
+  // a test already under way can be finished even if the paid month has just ended
+  let open=null;try{open=await rpc('resume_test')}catch(e){}
+  home(linkErr);
+  if(open)begin(open);
+}
+function home(msg){
+  if(!access.active)return showPay(msg);
   const pref=store.get('acca_pref',{});if(pref.level)level=pref.level;
   $('paperSel').value=paper;paperNote();renderLevels();renderHistory();
+  $('accessNote').textContent=access.role==='teacher'?'You have free teacher access.':access.role==='student'?`Your access runs until ${day(access.paid_until)}.`:'';
+  $('shareBox').hidden=!access.share_code||access.role!=='teacher';
+  $('shareUrl').value=`${location.origin}/?join=${access.share_code}`;
+  $('shareCount').textContent=`${access.joined} student${access.joined===1?' has':'s have'} joined with your link. ${access.paid} ${access.paid===1?'has':'have'} paid access now.`;
   show('app','setup');
-  try{const open=await rpc('resume_test');if(open)begin(open)}catch(e){}
 }
+function showPay(msg){
+  const a=access,p=a.last_payment,wait=!!p&&p.status==='pending',can=!!(a.upi_id||a.pay_link);
+  $('payHello').textContent=`Welcome, ${user.name.split(' ')[0]}`;
+  $('payIntro').textContent=a.paid_until?`Your access ended on ${day(a.paid_until)}. Pay for another month to carry on.`:'Pay the monthly fee to start taking tests.';
+  $('payPrice').textContent=`Rs. ${a.price} per month`;
+  $('payUpi').hidden=!a.upi_id;$('upiId').value=a.upi_id;
+  $('upiOpen').href=`upi://pay?pa=${encodeURIComponent(a.upi_id)}&pn=${encodeURIComponent('PreP ACCA')}&am=${a.price}&cu=INR`;
+  $('payLink').hidden=!a.pay_link;if(/^https:\/\//.test(a.pay_link))$('payLink').href=a.pay_link;
+  $('payNone').hidden=can;$('payHow').hidden=wait;$('payForm').hidden=wait||!can;$('payWait').hidden=!wait;
+  $('payWaitTxt').textContent=wait?`Reference ${p.reference}. Your tests open as soon as the payment is confirmed.`:'';
+  $('payErr').textContent=msg||(p&&p.status==='rejected'?`We could not find the payment with reference ${p.reference}. Please check it and send it again.`:'');
+  if(msg&&!can)$('payIntro').textContent=msg;
+  show('app','pay');
+}
+$('payForm').onsubmit=async e=>{e.preventDefault();
+  try{await rpc('submit_payment',{p_reference:$('payRef').value});$('payRef').value='';access=await rpc('my_access');home()}
+  catch(err){$('payErr').textContent=err.message}};
+$('payCheck').onclick=async()=>{try{access=await rpc('my_access');home()}catch(e){$('payWaitTxt').textContent=e.message}};
+
+/* ---------------- owner screen ---------------- */
+const btn=(act,id,text,cls='btn2')=>`<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id)}">${text}</button>`;
+const person=(x,more)=>`<span><b>${esc(x.name||'')}</b><small>${esc(x.email||'')}${more?' · '+more:''}</small></span>`;
+const rows=(id,list,f,empty)=>$(id).innerHTML=list.length?list.map(x=>`<li>${f(x)}</li>`).join(''):empty?`<li><span class="hint">${empty}</span></li>`:'';
+const teacherUrl=c=>`${location.origin}/?teacher=${c}`;
+async function renderAdmin(){
+  const o=await rpc('admin_overview');
+  rows('admPays',o.payments,x=>person(x,`Rs. ${x.amount} · reference <b>${esc(x.reference)}</b> · ${day(x.created_at)}`)+`<div class="acts">${btn('approve',x.id,'Approve','btn')}${btn('reject',x.id,'Not received')}</div>`,'No payments are waiting.');
+  rows('admInv',o.invites,x=>`<span><b>${esc(x.label)}</b><small>Not used yet · ${esc(teacherUrl(x.code))}</small></span><div class="acts">${btn('copy',teacherUrl(x.code),'Copy link')}${btn('cancel',x.code,'Cancel')}</div>`);
+  rows('admTeach',o.teachers,x=>person(x,`${x.joined} joined, ${x.paid} paid`)+`<div class="acts">${btn('unteach',x.id,'Remove free access')}</div>`,'No teachers yet.');
+  rows('admStud',o.students,x=>person(x,(x.active?`paid until ${day(x.paid_until)}`:x.paid_until?`ended ${day(x.paid_until)}`:'not paid')+(x.teacher?` · from ${esc(x.teacher)}`:''))+`<div class="acts">${btn('month',x.id,'Add 1 month')}${x.active?btn('end',x.id,'End access'):''}</div>`,'No students yet.');
+}
+const adm=async f=>{$('admErr').textContent='';try{await f();await renderAdmin()}catch(e){$('admErr').textContent=e.message;window.scrollTo(0,0)}};
+$('adminBtn').onclick=async()=>{if(T)return;$('setMsg').textContent='';await adm(async()=>{const o=await rpc('admin_overview');$('setPrice').value=o.settings.price;$('setUpi').value=o.settings.upi_id;$('setLink').value=o.settings.pay_link});show('app','admin')};
+$('adminBack').onclick=()=>home();
+$('invForm').onsubmit=e=>{e.preventDefault();adm(async()=>{await rpc('admin_invite_teacher',{p_label:$('invName').value});$('invName').value=''})};
+$('setForm').onsubmit=e=>{e.preventDefault();$('setMsg').textContent='';adm(async()=>{await rpc('admin_save_settings',{p_price:parseInt($('setPrice').value,10)||0,p_upi:$('setUpi').value,p_link:$('setLink').value});$('setMsg').textContent='Saved.'})};
+const ACTS={approve:id=>rpc('admin_decide_payment',{p_id:id,p_approve:true}),reject:id=>rpc('admin_decide_payment',{p_id:id,p_approve:false}),
+  cancel:id=>rpc('admin_cancel_invite',{p_code:id}),unteach:id=>rpc('admin_remove_teacher',{p_user:id}),month:id=>rpc('admin_add_month',{p_user:id}),end:id=>rpc('admin_end_access',{p_user:id})};
+const SURE={unteach:'Remove free access for this teacher?',end:'End this student\'s access now?'};
+$('admin').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;
+  if(act==='copy'){try{await navigator.clipboard.writeText(id);b.textContent='Copied'}catch{prompt('Copy this link',id)}return}
+  if(SURE[act]&&!confirm(SURE[act]))return;b.disabled=true;await adm(()=>ACTS[act](id));b.disabled=false});
 
 function begin(t){
   const saved=store.get('prep_progress_'+t.attempt_id,{});
@@ -422,7 +544,7 @@ function begin(t){
 $('startBtn').onclick=async()=>{
   $('startBtn').disabled=true;$('startBtn').textContent='Preparing your test…';
   try{begin(await rpc('start_test',{p_paper:paper,p_level:level}))}
-  catch(e){$('paperNote').textContent='Sorry, the test could not be started. '+e.message}
+  catch(e){if(/access is not active/.test(e.message))try{access=await rpc('my_access');home()}catch{}$('paperNote').textContent='Sorry, the test could not be started. '+e.message}
   $('startBtn').disabled=false;$('startBtn').textContent='Start test';
 };
 
@@ -518,14 +640,14 @@ function showResults(r){
   $('review').innerHTML=(r.review||[]).map((q,i)=>`<div class="rv ${q.ok?'y':'n'}"><p class="meta"><span class="tag">${q.ok?'Correct':'Incorrect'}</span> · Question ${i+1} · ${esc(q.on)}</p><p>${esc(q.q)}</p><p><b>Your answer:</b> ${fmt(q,q.your)}${q.ok?'':` &nbsp; <b>Correct answer:</b> ${right(q)}`}</p><p class="meta">${esc(q.x)}</p></div>`).join('');
   show('app','results');window.scrollTo(0,0);
 }
-$('againBtn').onclick=()=>{show('app','setup');window.scrollTo(0,0)};
+$('againBtn').onclick=async()=>{try{access=await rpc('my_access')}catch{}home();window.scrollTo(0,0)};
 
 /* ---------------- boot ---------------- */
 const pref=store.get('acca_pref',{});if(pref.level)level=pref.level;
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){show('login');setMode('reset')}});
 if(!CFG.url||!CFG.key){show('login');say('PreP ACCA is not connected to its database yet.')}
 else if(/type=recovery/.test(location.hash)){show('login');setMode('reset')}
-else auth.current().then(u=>{if(u){user=u;enter()}else show('login')});
+else auth.current().then(u=>{if(u){user=u;enter()}else{show('login');linkNote()}});
 }
 </script>
 </body>
