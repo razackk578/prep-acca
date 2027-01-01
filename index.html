@@ -326,10 +326,10 @@ async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(erro
 const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch{}return k in mem?mem[k]:d},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){delete mem[k];try{localStorage.removeItem(k)}catch{}}};
 
 /* ------------------------------------------------------------------
-   PAPERS AND LEVELS (live papers are the ones with questions loaded)
+   PAPERS AND LEVELS (a paper goes live by itself once its questions are loaded)
 ------------------------------------------------------------------- */
 const PAPERS=[
-  ['BT','Business and Technology',true],
+  ['BT','Business and Technology'],
   ['MA','Management Accounting'],
   ['FA','Financial Accounting'],
   ['LW','Corporate and Business Law'],
@@ -387,9 +387,21 @@ $('authForm').addEventListener('submit',async e=>{
 $('outBtn').onclick=async()=>{clearInterval(tick);T=null;await auth.signOut();user=null;setMode('in');show('login')};
 
 /* ---------------- setup ---------------- */
-$('paperSel').innerHTML=PAPERS.map(([c,n,live])=>`<option value="${c}" ${live?'':'disabled'}>${c}: ${n}${live?'':' (coming soon)'}</option>`).join('');
+let livePapers=new Set(['BT']);
+function renderPapers(){
+  $('paperSel').innerHTML=PAPERS.map(([c,n])=>{const live=livePapers.has(c);return `<option value="${c}" ${live?'':'disabled'}>${c}: ${n}${live?'':' (coming soon)'}</option>`}).join('');
+  $('paperSel').value=paper;paperNote();
+}
+async function loadPapers(retry=true){
+  const {data}=await sb.from('paper_areas').select('paper');
+  if(!data||!data.length){if(retry)setTimeout(()=>loadPapers(false),3000);return}
+  livePapers=new Set(data.map(r=>r.paper));
+  const last=store.get('acca_pref',{}).paper;if(livePapers.has(last))paper=last;
+  renderPapers();
+}
 $('paperSel').onchange=e=>{paper=e.target.value;store.set('acca_pref',{paper,level});paperNote()};
-function paperNote(){const p=PAPERS.find(x=>x[0]===paper);$('paperNote').textContent=`You will be tested on ${p[1]}. More papers are being added.`}
+function paperNote(){const p=PAPERS.find(x=>x[0]===paper);$('paperNote').textContent=`You will be tested on ${p[1]}.${PAPERS.every(x=>livePapers.has(x[0]))?'':' More papers are being added.'}`}
+renderPapers();loadPapers();
 function renderLevels(){
   $('levels').innerHTML=LEVELS.map(l=>`<button type="button" class="level" data-l="${l.id}" aria-pressed="${l.id===level}"><b>${l.name}</b><span class="meter">${[1,2,3].map(i=>`<i class="${i<=l.bars?'on':''}"></i>`).join('')}</span><small>${l.text}</small></button>`).join('');
 }
